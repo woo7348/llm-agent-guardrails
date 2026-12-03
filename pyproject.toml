@@ -1,0 +1,12 @@
+[project]
+name = "llm-agent-guardrails"
+version = "0.1.0"
+description = "Small, dependency-free guardrails for wiring LLM agents into production systems"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
