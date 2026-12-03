@@ -6,7 +6,7 @@ LLM 에이전트를 **운영 중인 시스템**에 붙일 때 필요한 작은 �
 
 ```bash
 python -m pip install pytest
-python -m pytest -q          # 34 passed
+python -m pytest -q          # 36 passed
 python -m examples.demo      # 처음부터 끝까지 한 번 돌려 보기
 ```
 
@@ -67,12 +67,12 @@ results, degraded = await gather_with_budget(
 # degraded == {"knowledge": "timeout after 25s"} → "지식 문서 없이 분석함" 표시
 ```
 
-## 시험 구성 (34건)
+## 시험 구성 (36건)
 
 | 파일 | 내용 |
 | --- | --- |
 | `test_actions.py` | 잘못된 요청 8종이 장비 호출 0회로 차단, 승인 위조 3종, 실행 직전 장비 사라짐, 중복 창, 재조회 실패 시 자동 롤백 |
-| `test_redaction.py` | 모든 자원 × 단건/목록 카나리 시험, 필요한 값 보존, shaper 가 새도 출구에서 차단 |
+| `test_redaction.py` | 모든 자원 × 단건/목록 카나리 시험(문자열·숫자·리스트·변형된 키 이름), 필요한 값 보존, shaper 가 새도 출구에서 차단 |
 | `test_timeouts_and_answer.py` | 부가 단계 영구 대기 방지, 필수 단계 실패, 도구 호출 표기 탐지·제거, 일반 JSON 오탐 없음 |
 
 ## 범위와 한계

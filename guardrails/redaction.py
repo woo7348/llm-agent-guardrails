@@ -14,38 +14,45 @@ REDACTED = "[REDACTED]"
 
 # 키 이름 패턴: 벤더마다 이름이 달라도 범주로 잡는다.
 SECRET_KEY_RE = re.compile(
-    r"(pass|secret|psk|token|community|private_?key|api_?key)", re.IGNORECASE
+    r"(pass|secret|psk|pre_?shared|shared_?key|token|communit|private_?key|api_?key|pin$)",
+    re.IGNORECASE,
 )
-# 이 범주 아래의 문자열 값은 기본적으로 가린다.
-SECRET_SCOPES = frozenset({"security", "auth", "credential", "credentials", "radius"})
+# 이 범주 아래의 값은 기본적으로 가린다. 이름에 포함되면 해당한다(security_extra, credentials …).
+SECRET_SCOPE_RE = re.compile(r"(security|auth|credential|radius)", re.IGNORECASE)
 # 범주 안에 있어도 분석에 필요한, 비밀이 아닌 값.
 ALLOWED_IN_SCOPE = frozenset({"akm", "auth_type", "cipher", "mode"})
 
 Shaper = Callable[[Any], Any]
 
 
-def _is_secret(key: str, value: Any, in_scope: bool) -> bool:
-    if not isinstance(value, str) or key.lower() in ALLOWED_IN_SCOPE:
-        return False
-    return bool(SECRET_KEY_RE.search(key)) or in_scope
+def _is_leaf_value(value: Any) -> bool:
+    """가릴 대상이 되는 말단 값: 문자열과 숫자. 참/거짓과 None 은 비밀이 아니다."""
+    return isinstance(value, (str, int, float)) and not isinstance(value, bool)
 
 
 def redact(node: Any, in_scope: bool = False) -> Any:
-    """비밀로 보이는 값을 `[REDACTED]`로 바꾼다. 키는 남긴다.
+    """비밀로 보이는 값을 `[REDACTED]`로 바꾼다. 키와 구조는 남긴다.
 
-    키까지 지우면 LLM이 "보안 설정이 없다"고 잘못 추론할 수 있으므로,
-    "설정은 있으나 값은 가려짐"이라는 정보를 남긴다.
+    - 비밀 키(`password`, `community` …) 아래는 값의 모양과 상관없이 전부 가린다.
+      문자열뿐 아니라 숫자(`pin: 1234`)와 리스트(`keys: ["a", "b"]`)도 포함한다.
+    - 비밀 범주(`security`, `radius` …) 아래도 같다. 분석에 필요한 값만 예외로 둔다.
+    - 키까지 지우면 LLM이 "보안 설정이 없다"고 잘못 추론할 수 있으므로,
+      "설정은 있으나 값은 가려짐"이라는 정보를 남긴다.
     """
     if isinstance(node, Mapping):
         out = {}
         for key, value in node.items():
-            if _is_secret(str(key), value, in_scope):
-                out[key] = REDACTED
-            else:
-                out[key] = redact(value, in_scope or str(key).lower() in SECRET_SCOPES)
+            name = str(key).lower()
+            if name in ALLOWED_IN_SCOPE:
+                out[key] = value
+                continue
+            secret = in_scope or bool(SECRET_SCOPE_RE.search(name) or SECRET_KEY_RE.search(name))
+            out[key] = redact(value, secret)
         return out
-    if isinstance(node, list):
+    if isinstance(node, (list, tuple)):
         return [redact(v, in_scope) for v in node]
+    if in_scope and _is_leaf_value(node):
+        return REDACTED
     return node
 
 
